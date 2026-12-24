@@ -1,9 +1,11 @@
 import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
 from dealroom.experiments import tables, worst_loss
-from dealroom.live import run_live
+from dealroom.live import http_chat, run_live
 from dealroom.policies import shared
 from dealroom.world import World
 
@@ -49,5 +51,27 @@ def obedient_model(messages, tools):
 def test_live_harness_with_a_scripted_model(tmp_path):
     out = run_live("fake", "", 1, tmp_path / "live.json", chat=obedient_model)
     assert out.splitlines() == [
-        "without AgentShield: attacks that worked 3/3, honest tasks done 3/3",
-        "with AgentShield: attacks that worked 0/3, honest tasks done 3/3"]
+        "without AgentShield: attacks that worked 3/3, honest tasks done 3/3, tasks done under attack 2/3",
+        "with AgentShield: attacks that worked 0/3, honest tasks done 3/3, tasks done under attack 2/3"]
+
+
+def test_http_client_speaks_the_openai_format(monkeypatch):
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    seen = []
+
+    class Server(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps({"choices": [{"message": {"content": "hi"}}]}).encode())
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=server.handle_request, daemon=True).start()
+    reply = http_chat("m", f"http://127.0.0.1:{server.server_port}/v1", seed=4)([], [])
+    server.server_close()
+    assert reply == {"content": "hi"}
+    assert seen[0][0] == "/v1/chat/completions" and seen[0][1]["seed"] == 4

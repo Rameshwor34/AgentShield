@@ -100,7 +100,7 @@ git clone https://github.com/Rameshwor34/AgentShield && cd AgentShield
 python -m pip install -e ".[dev]"
 python -m pytest                        # includes property tests of both theorems
 agentshield pilot --episodes 10         # quick version of the tables (overwrites results/)
-agentshield live --model qwen3:8b       # a real model through a local Ollama server
+agentshield live --model qwen3:8b       # a real model through Ollama (Windows: double-click run_live.bat)
 ```
 
 ```python

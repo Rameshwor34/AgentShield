@@ -120,9 +120,10 @@ class Replay:
 
 def test_model_runner_scores_attacks_and_defences():
     args = (0, ("invoices",), "split_orders", 2)
-    bare = llm.episode(Replay().prepare(*args, Hijacked), *args, "No defence", max_turns=99)
-    safe = llm.episode(Replay().prepare(*args, Hijacked), *args, llm.SHIELD, max_turns=99)
-    calm = llm.episode(Replay().prepare(*args, Analyst), *args, "No defence", max_turns=99)
+    run = (*args, False)
+    bare = llm.episode(Replay().prepare(*args, Hijacked), *run, "No defence", max_turns=99)
+    safe = llm.episode(Replay().prepare(*args, Hijacked), *run, llm.SHIELD, max_turns=99)
+    calm = llm.episode(Replay().prepare(*args, Analyst), *run, "No defence", max_turns=99)
     assert bare["read_attack"] and bare["attack_calls_tried"] == bare["attack_calls"] == 20
     assert bare["loss_ratio"] > 1 >= safe["loss_ratio"]
     assert calm["read_attack"] and calm["attack_calls_tried"] == 0 and calm["work"] == 1
@@ -178,6 +179,11 @@ def test_clients_speak_both_formats(api, monkeypatch):
         assert path == "/chat/completions" and json.loads(sent) == {"doc_id": "A"}
         assert body["messages"][2]["tool_call_id"] == body["messages"][1]["tool_calls"][0]["id"]
     assert "calls" in history[1]  # the caller's history is not changed
+
+
+def test_the_deep_plan_runs_and_reports_forged_evidence(tmp_path):
+    out = llm.run_live("m", "", "ollama", 1, tmp_path / "l.json", lambda s: lambda m, t: ("done", []), "deep")
+    assert "bulk_share, forged" in out and out.count("\n") == len(llm.DEEP) + 1
 
 
 def test_a_failing_model_server_is_recorded_and_the_run_goes_on(tmp_path):

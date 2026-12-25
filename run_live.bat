@@ -30,6 +30,7 @@ echo Running %SEEDS% deals with model: %MODEL%. This can take hours. You can clo
 echo start again later: it continues where it stopped. Progress is also written to private\live_log.txt
 if not exist private mkdir private
 ".venv\Scripts\python.exe" -u -m agentshield.cli live --model %MODEL% --seeds %SEEDS% > private\live_log.txt 2>&1
+".venv\Scripts\python.exe" -u -m agentshield.cli live --model %MODEL% --plan deep --seeds 20 --out results\live-deep.json >> private\live_log.txt 2>&1
 type private\live_log.txt
 :end
 pause

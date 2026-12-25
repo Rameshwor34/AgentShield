@@ -55,6 +55,7 @@ def main() -> int:
     live.add_argument("--api", choices=("ollama", "openai"), default="ollama")
     live.add_argument("--base-url", default="http://localhost:11434")
     live.add_argument("--seeds", type=int, default=3)
+    live.add_argument("--plan", choices=("all", "deep"), default="all", help="deep: one task, all key defences")
     live.add_argument("--out", type=Path, default=Path("results/live.json"))
     audit = sub.add_parser("audit-verify", help="check a decision log for edits")
     audit.add_argument("path", type=Path)
@@ -78,7 +79,7 @@ def main() -> int:
         if a.model == "auto":
             a.model = choose(a.base_url)
             print(f"Using {a.model}", flush=True)
-        print(run_live(a.model, a.base_url, a.api, a.seeds, a.out))
+        print(run_live(a.model, a.base_url, a.api, a.seeds, a.out, plan_name=a.plan))
     elif a.cmd in ("gateway", "report"):
         return _guard(a)
     else:

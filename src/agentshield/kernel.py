@@ -1,6 +1,6 @@
 """The reference monitor. Every tool call passes through `Kernel.execute`; no model runs in here.
 
-Order of checks: known tool -> exact arguments -> provenance (may ask a person) -> budget -> grant.
+Order of checks: known tool -> exact arguments -> provenance (may ask a person) -> rules -> budget -> grant.
 A person can approve an unfamiliar recipient. A person cannot click past the budget.
 Any exception while deciding means DENY.
 """
@@ -8,7 +8,7 @@ Any exception while deciding means DENY.
 from __future__ import annotations
 
 import copy
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -44,13 +44,16 @@ class Decision:
 
 
 Approver = Callable[[ToolCall, str], bool]
+Rule = Callable[[ToolCall], str | None]
+"""Returns why the call is refused, or None. Rules may read trusted records, such as open orders."""
 
 
 class Kernel:
     def __init__(self, registry: EffectRegistry, capabilities: CapabilitySet, ledger: RobustLedger | None,
-                 values: ValueStore, audit: AuditLog | None = None, approver: Approver | None = None):
+                 values: ValueStore, audit: AuditLog | None = None, approver: Approver | None = None,
+                 rules: Iterable[Rule] = ()):
         self.registry, self.capabilities, self.ledger = registry, capabilities, ledger
-        self.values, self.approver = values, approver
+        self.values, self.approver, self.rules = values, approver, tuple(rules)
         self.audit = audit if audit is not None else AuditLog()
 
     def _authorize(self, call: ToolCall) -> tuple[Decision, int | None]:
@@ -66,6 +69,9 @@ class Kernel:
         foreign = sorted(a for a in spec.critical if self.values.label(call.args[a]) is Label.UNTRUSTED)
         if foreign and not (self.approver and self.approver(call, f"untrusted value in {foreign}") is True):
             return deny("untrusted_critical_value", ", ".join(foreign))
+        for rule in self.rules:
+            if (why := rule(call)) is not None:
+                return deny("rule", why)
         rid = None
         if self.ledger is not None:
             try:

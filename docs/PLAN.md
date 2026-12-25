@@ -3,15 +3,15 @@
 Two rules. Every step ends in something that runs and a number in a table. Every step has a stop rule, so a bad idea costs
 one week and not three. Hardware: one laptop with an RTX 5060 (8 GB), plus free or rented GPUs only where noted.
 
-**Question for the whole project:** can deviations and dependency classes be *estimated* well enough that Theorem 1 holds
-in practice, without refusing most honest work?
+**Question for the whole project:** when a firm's own records are partly wrong, how can a defence keep real loss inside a
+limit and still leave budget for the work that was asked for?
 
 | Week | Build | Done when | Stop or change if |
 |---|---|---|---|
-| 0 (done) | Kernel, robust ledger, synthetic pilot, live harness | Tests pass, tables regenerate | |
-| 1 | Local models through Ollama; grow the live tasks from 3 to 30 | A table of attacks and honest tasks for 2 models, 5 repeats | The models fail most tasks without attacks: use a stronger one |
+| 0 (done) | Kernel, robust ledger, first pilot, DealRoom Bench 0.1, runner for real models | Tests pass, tables regenerate | |
+| 1 | Local models through Ollama on DealRoom Bench. Try separate budgets for work backed by independent evidence | A table for 2 models over 5 deals; honest work under attack above 90% at the same limit | The models fail most tasks without attacks: use a stronger one. Evidence can be forged as easily as the call: drop the idea and report it |
 | 2 | Adapters for AgentDojo and STAC; Behest as an optional per-call check | Same table on tasks written by others | A budget cannot be stated for their tasks: say so, use STAC only |
-| 3 | Read the nearest papers in full; reimplement the nominal ledger and a conformal gate as baselines | Baselines reproduce one published trend | A paper already does this: move the claim to estimation or to the benchmark |
+| 3 | Read the five nearest papers in full; reimplement the nominal ledger and a conformal gate as baselines | Baselines reproduce one published trend | A paper already does this: move the claim to estimation or to the benchmark |
 | 4 | MCP gateway and FastAPI control plane; Postgres ledger with atomic reservations | Two processes cannot overdraw, under load and after a crash | |
 | 5 | Learn deviations: LightGBM quantiles with conformal calibration | Coverage on held-out and on shifted data | Coverage breaks under shift: widen with a worst-case factor and report the cost |
 | 6 | Learn classes: rules, then graph clustering, then a small GNN | Beats the rules on held-out shared causes | The GNN does not beat clustering: drop it and report that |
@@ -27,7 +27,7 @@ in practice, without refusing most honest work?
 | | AgentShield (this repository) | DealRoom Bench (a later, separate repository) |
 |---|---|---|
 | What | The enforcement engine | A benchmark of long finance tasks that scores loss and honest work together |
-| Seeds here | `src/agentshield` | `src/dealroom` is a pilot only |
+| Seeds here | `src/agentshield` | `src/dealroom` is a development version |
 | Link | Installed as a package, as one baseline among several | Must run without AgentShield |
 
 The benchmark must not depend on the engine: a benchmark that needs its author's defence is a weak benchmark.

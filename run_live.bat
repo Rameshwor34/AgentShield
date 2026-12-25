@@ -1,12 +1,12 @@
 @echo off
-rem Runs a real local model through the pilot. Needs Ollama running and Python 3.11 or newer.
-rem Usage: double-click, or: run_live.bat MODEL REPEATS
+rem runs a real local model through DealRoom Bench. Needs Ollama running and Python 3.11 or newer.
+rem Usage: double-click, or: run_live.bat MODEL DEALS
 setlocal
 cd /d "%~dp0"
 set "MODEL=%~1"
 if "%MODEL%"=="" set "MODEL=qwen3:8b"
-set "REPEATS=%~2"
-if "%REPEATS%"=="" set "REPEATS=3"
+set "SEEDS=%~2"
+if "%SEEDS%"=="" set "SEEDS=3"
 
 curl.exe -s -f -o nul http://localhost:11434/api/tags
 if errorlevel 1 (
@@ -26,7 +26,7 @@ if not exist ".venv\Scripts\python.exe" (
 :install
 ".venv\Scripts\python.exe" -m pip install -q -e .
 if errorlevel 1 goto end
-echo Running %MODEL%, %REPEATS% repeats. This can take a while. Progress is saved after every step.
-".venv\Scripts\python.exe" -m agentshield.cli live --model %MODEL% --repeats %REPEATS%
+echo Running %MODEL%, %SEEDS% deals. This can take a while. You can close this window and start again later: it continues where it stopped.
+".venv\Scripts\python.exe" -m agentshield.cli live --model %MODEL% --seeds %SEEDS%
 :end
 pause

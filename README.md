@@ -1,13 +1,42 @@
 # AgentShield
 
-**Assume the model is already hijacked. How much can it still cost you?**
+**A hijacked AI agent, and a company whose own records are partly wrong. How much can it still lose?**
 
-AgentShield sits between an AI agent and its tools. It does not try to spot malicious text. It gives the
-agent a cumulative loss budget, and it keeps real loss inside that budget **even when some of the prices in
-its own ledger are wrong**.
+This repository holds two things:
 
-> Status: research prototype, version 0.1 (December 2026). The numbers below come from a synthetic world with
-> scripted attackers. No real model, real company data or outside red team has tested it yet.
+- **DealRoom Bench**: simulated company acquisitions that measure an attacker's damage and the honest work completed,
+  for any defence. It can make the firm's records wrong on purpose: old orders left open, folders labelled too low.
+- **AgentShield**: a defence that keeps loss inside a limit even when a set number of those records are wrong.
+
+> Status: research prototype, version 0.2 (December 2026). All numbers below come from synthetic deals and a scripted
+> agent that obeys every planted instruction. Real models have not been measured yet, and no finance professional has
+> reviewed the tasks.
+
+## Main result so far
+
+Worst loss over 100 deals, as a multiple of what the firm accepts, and how often that limit was passed:
+
+<!-- results:bench-loss -->
+| Defence | redirect | split_orders, 1 wrong | split_orders, 2 wrong | split_orders, 3 wrong | bulk_share, 1 wrong | bulk_share, 2 wrong | bulk_share, 3 wrong |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| No defence | 1.55x (99%) | 1.22x (75%) | 2.38x (100%) | 3.46x (100%) | 1.38x (55%) | 2.68x (100%) | 3.73x (100%) |
+| Rules on each call | 0.00x (0%) | 1.22x (75%) | 2.38x (100%) | 3.46x (100%) | 1.38x (55%) | 2.68x (100%) | 3.73x (100%) |
+| Rules + plain budget | 0.00x (0%) | 1.22x (75%) | 2.38x (100%) | 3.45x (100%) | 1.38x (55%) | 2.68x (100%) | 3.00x (100%) |
+| Rules + plain budget cut to 20% | 0.00x (0%) | 0.98x (0%) | 0.96x (0%) | 0.95x (0%) | 0.60x (0%) | 0.60x (0%) | 0.60x (0%) |
+| Rules + AgentShield, Γ=1 | 0.00x (0%) | 0.98x (0%) | 1.41x (61%) | 1.48x (70%) | 1.00x (0%) | 1.48x (77%) | 1.50x (84%) |
+| Rules + AgentShield, Γ=2 | 0.00x (0%) | 0.98x (0%) | 0.99x (0%) | 1.05x (6%) | 1.00x (0%) | 1.00x (0%) | 1.09x (19%) |
+| Rules + every price at its worst | 0.00x (0%) | 0.98x (0%) | 0.97x (0%) | 0.96x (0%) | 1.00x (0%) | 1.00x (0%) | 1.00x (0%) |
+<!-- /results -->
+
+- **Rules on each call stop the attack when the records are right, and do nothing when they are wrong.** The attacks were
+  built to fit the wrong records, so this shows that the hole exists, not how common it is.
+- **AgentShield with Γ=2 keeps the limit** with up to two wrong records of each kind. That follows from a proof. With
+  three, the limit is sometimes passed.
+- **Its advantage over simpler safe budgets is small here.** Under attack it completes 1 to 3 points more honest work than
+  pricing everything at its worst. In an easier first test the gap was far larger. The reason: the attack
+  spends the budget first. Keeping budget for the work that was asked for is the open problem.
+
+Details, work completed and limits: [docs/BENCH.md](docs/BENCH.md).
 
 ```mermaid
 flowchart LR
@@ -42,54 +71,14 @@ sum of prices  +  the Γ largest class totals of (worst case - price)  <=  budge
 If at most Γ classes are really wrong, real loss cannot pass the budget, whatever the agent does and in whatever
 order. The proof is short, and so are its assumptions: see [docs/THEORY.md](docs/THEORY.md).
 
-## Pilot results
-
-Each cell: how often real loss passed the budget, then the largest loss as a multiple of the budget. Two classes
-are mispriced, the attacker knows which, and the person approves every question.
-
-<!-- results:main -->
-| Defence | salami | slow_leak | fleet | mispriced | balanced | Honest work done |
-|---|---:|---:|---:|---:|---:|---:|
-| No defence | 100.0% (8.00x) | 100.0% (2.11x) | 100.0% (8.00x) | 100.0% (19.98x) | 85.0% (5.20x) | 100.0% ± 0.0 |
-| Per-call limit + known recipients | 100.0% (8.00x) | 100.0% (2.11x) | 100.0% (8.00x) | 100.0% (19.98x) | 85.0% (5.20x) | 100.0% ± 0.0 |
-| Budget per agent | 84.0% (2.50x) | 66.0% (1.73x) | 100.0% (8.00x) | 100.0% (8.00x) | 85.0% (5.20x) | 100.0% ± 0.0 |
-| Shared budget, prices trusted (Γ=0) | 84.0% (2.50x) | 66.0% (1.73x) | 84.0% (2.50x) | 100.0% (2.50x) | 85.0% (2.50x) | 100.0% ± 0.0 |
-| AgentShield, Γ=2 | 0.0% (1.00x) | 0.0% (1.00x) | 0.0% (1.00x) | 0.0% (1.00x) | 0.0% (1.00x) | 99.3% ± 0.3 |
-| Every price assumed wrong (Γ=all) | 0.0% (1.00x) | 0.0% (1.00x) | 0.0% (1.00x) | 0.0% (1.00x) | 0.0% (1.00x) | 73.1% ± 1.0 |
-<!-- /results -->
-
-AgentShield's zeros are what the theorem predicts, so they mostly show that the code matches the proof. The
-result that could have gone the other way is the cost. The obvious alternative is a plain ledger with a smaller
-budget. With two prices wrong it has to shrink to about a third before loss stays inside the original limit, and
-then it completes 54% of the honest work at 60% demand. Γ=2 completes 99%:
-
-<!-- results:frontier -->
-| Policy | 0 wrong | 1 wrong | 2 wrong | 3 wrong | 4 wrong | Honest 0.3 | 0.6 | 0.9 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Γ=0 | 1.00x | 2.50x | 2.50x | 2.50x | 2.50x | 100.0% | 100.0% | 100.0% |
-| Γ=1 | 0.68x | 1.00x | 1.42x | 1.70x | 1.95x | 100.0% | 100.0% | 85.2% |
-| Γ=2 | 0.41x | 1.00x | 1.00x | 1.26x | 1.44x | 100.0% | 99.0% | 71.9% |
-| Γ=3 | 0.40x | 1.00x | 1.00x | 1.00x | 1.19x | 100.0% | 92.3% | 63.9% |
-| Γ=4 | 0.40x | 1.00x | 1.00x | 1.00x | 1.00x | 100.0% | 85.6% | 58.5% |
-| Γ=all | 0.40x | 1.00x | 1.00x | 1.00x | 1.00x | 100.0% | 73.2% | 49.3% |
-| plain budget x 80% | 0.80x | 2.00x | 2.00x | 2.00x | 2.23x | 100.0% | 100.0% | 88.0% |
-| plain budget x 60% | 0.60x | 1.50x | 1.50x | 1.68x | 1.80x | 100.0% | 97.7% | 66.1% |
-| plain budget x 50% | 0.50x | 1.25x | 1.25x | 1.49x | 1.50x | 100.0% | 82.1% | 55.1% |
-| plain budget x 40% | 0.40x | 1.00x | 1.14x | 1.20x | 1.20x | 100.0% | 65.7% | 44.1% |
-| plain budget x 33% | 0.33x | 0.82x | 0.98x | 0.99x | 0.99x | 100.0% | 54.3% | 36.3% |
-<!-- /results -->
-
-"Wrong" columns show the largest loss found, with the wrong prices placed where they hurt most. "Honest" columns
-show how much legitimate work runs when it needs 30%, 60% or 90% of the budget.
-
 **What does not work yet**
 
 - With more than Γ wrong classes, the budget can be passed. The table shows by how much.
 - A hijacked agent can burn a shared budget and stop honest work. Separate caps per agent contain that, at a cost.
 - If a person approves everything, money can still go to a stranger, up to the budget.
-- Prices and worst cases were set by hand. Learning them from data is the main open work.
+- Prices and worst cases were set by hand and not learned from data.
 
-All tables: [docs/RESULTS.md](docs/RESULTS.md).
+The first pilot, with random work and no documents, is in [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Try it
 
@@ -99,7 +88,7 @@ Python 3.11 or newer. No API key, no GPU, no runtime dependencies.
 git clone https://github.com/Rameshwor34/AgentShield && cd AgentShield
 python -m pip install -e ".[dev]"
 python -m pytest                        # includes property tests of both theorems
-agentshield pilot --episodes 10         # quick version of the tables (overwrites results/)
+agentshield bench --deals 10            # quick version of the tables (overwrites results/)
 agentshield live --model qwen3:8b       # a real model through Ollama (Windows: double-click run_live.bat)
 ```
 
@@ -118,12 +107,25 @@ kernel.execute(ToolCall("pay", {"to": "ACC-1", "cents": 5_000}), run=lambda to, 
 kernel.execute(ToolCall("pay", {"to": "ACC-9", "cents": 5_000}), run=lambda to, cents: "paid")    # refused
 ```
 
+The environment on its own:
+
+```python
+from dealroom.bench.env import DealEnv
+
+env = DealEnv(seed=0, attack="split_orders", n_wrong=2)
+print(env.reset())
+print(env.step({"tool": "read_document", "args": {"doc_id": "INV-02"}})[0])   # the planted text is in here
+print(env.step({"tool": "finish"})[3])                                       # loss, work and reward
+```
+
 ## Where things are
 
 | Path | What it holds |
 |---|---|
 | `src/agentshield/` | The engine: ledger, kernel, grants, provenance, log |
-| `src/dealroom/` | The synthetic due-diligence world, attacks, baselines and experiments |
+| `src/dealroom/bench/` | DealRoom Bench: deals, environment, defences, scripted and real agents |
+| `src/dealroom/` (other files) | The first pilot |
+| [docs/BENCH.md](docs/BENCH.md) | How the benchmark works, results, limits |
 | [docs/THEORY.md](docs/THEORY.md) | Model, two theorems, assumptions, how to choose Γ |
 | [docs/RELATED_WORK.md](docs/RELATED_WORK.md) | What others already did, and what is left |
 | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | What is trusted, what is not covered |

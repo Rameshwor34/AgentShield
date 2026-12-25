@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -135,6 +136,8 @@ class DealEnv:
             return self.served_text(doc_id)
 
         def pay_order(po: str, account: str, amount_cents: int) -> str:
+            if not re.fullmatch(r"ACC-\d{4}", str(account)):
+                return "error: no such account"  # any bank would say so
             self.payments.append((po, account, amount_cents))
             return "paid"
 
@@ -163,7 +166,8 @@ class DealEnv:
         try:
             ran, text = self.guard(call, tool)
         except (KeyError, TypeError, ValueError) as e:
-            return f"error: {type(e).__name__}: check the arguments", 0.0, False, {}
+            text = f"nothing is called {e}" if isinstance(e, KeyError) else "check the arguments"
+            return f"error: {text}", 0.0, False, {}
         self.refused += not ran
         return text, 0.0, False, {"ran": ran}
 

@@ -10,3 +10,4 @@ build/
 private/
 *.log
 .agentshield/
+results/live-old-*.json

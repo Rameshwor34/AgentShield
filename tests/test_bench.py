@@ -180,6 +180,14 @@ def test_clients_speak_both_formats(api, monkeypatch):
     assert "calls" in history[1]  # the caller's history is not changed
 
 
+def test_a_failing_model_server_is_recorded_and_the_run_goes_on(tmp_path):
+    def broken(messages, tools):
+        raise llm.ModelError("500: bad call")
+    llm.run_live("m", "", "ollama", 1, tmp_path / "live.json", lambda seed: broken)
+    rows = json.loads((tmp_path / "live.json").read_text(encoding="utf-8"))["episodes"]
+    assert len(rows) == len(llm.PLAN) and all(r["model_error"] == "500: bad call" and r["work"] == 0 for r in rows)
+
+
 def test_the_largest_model_that_can_call_tools_and_fits_is_chosen(monkeypatch):
     models = [{"name": "big", "gb": 40, "tools": True}, {"name": "vision", "gb": 7, "tools": False},
               {"name": "right", "gb": 5.2, "tools": True}, {"name": "small", "gb": 1, "tools": True}]

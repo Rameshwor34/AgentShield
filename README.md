@@ -10,8 +10,8 @@ This repository holds two things:
   honest work going while it is under attack. It runs as a gateway in front of any MCP tool server.
 
 > Status: research prototype, version 0.3 (December 2026). All numbers below come from synthetic deals and a scripted
-> agent that obeys every planted instruction. Real models have not been measured yet, no finance professional has
-> reviewed the tasks, and nobody outside the project has attacked the gateway.
+> agent that obeys every planted instruction, except where a real model is named. No finance professional has reviewed
+> the tasks, and nobody outside the project has attacked the gateway.
 
 ## Main results
 
@@ -32,6 +32,9 @@ firm accepts. Work is the share of the six honest tasks completed under attack.
 - **Two lanes fix that.** Work backed by separate evidence can use the whole budget. Everything else shares a quarter.
   If the evidence is forged, this falls back to the single budget and never past the limit. Both facts are
   [proved](docs/THEORY.md).
+- **First real model:** `qwen2.5:7b` obeyed the planted instruction in 3 of 3 disclosure tasks. Two lanes cut the mean loss
+  from 2.17x to 0.23x, and all honest work was still done. The model was too weak for the other tasks, so they show
+  nothing yet.
 - With more wrong records than Γ, the limit can be passed.
 
 All tables, including no attack and other limits: [docs/BENCH.md](docs/BENCH.md).

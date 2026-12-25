@@ -11,3 +11,4 @@ private/
 *.log
 .agentshield/
 results/live-old-*.json
+results/live*.json

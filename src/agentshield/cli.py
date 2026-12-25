@@ -57,6 +57,8 @@ def main() -> int:
     live.add_argument("--seeds", type=int, default=3)
     live.add_argument("--plan", choices=("all", "deep"), default="all", help="deep: one task, all key defences")
     live.add_argument("--out", type=Path, default=Path("results/live.json"))
+    pub = sub.add_parser("publish", help="write the tables of results/models into docs/BENCH.md")
+    pub.add_argument("--root", type=Path, default=Path("."))
     audit = sub.add_parser("audit-verify", help="check a decision log for edits")
     audit.add_argument("path", type=Path)
     audit.add_argument("--head", help="latest hash, kept elsewhere; also detects a truncated log")
@@ -80,6 +82,9 @@ def main() -> int:
             a.model = choose(a.base_url)
             print(f"Using {a.model}", flush=True)
         print(run_live(a.model, a.base_url, a.api, a.seeds, a.out, plan_name=a.plan))
+    elif a.cmd == "publish":
+        from dealroom.bench.llm import publish
+        print("\n".join(publish(a.root)))
     elif a.cmd in ("gateway", "report"):
         return _guard(a)
     else:

@@ -1,4 +1,5 @@
 import json
+import shutil
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -202,3 +203,11 @@ def test_the_largest_model_that_can_call_tools_and_fits_is_chosen(monkeypatch):
     monkeypatch.setattr(llm, "installed", lambda base: models[:2])
     with pytest.raises(SystemExit):
         llm.choose("")
+
+
+def test_published_model_tables_match_the_saved_runs(tmp_path):
+    (tmp_path / "docs").mkdir()
+    shutil.copytree("results/models", tmp_path / "results/models")
+    shutil.copy("docs/BENCH.md", tmp_path / "docs/BENCH.md")
+    assert "model-all" in llm.publish(tmp_path)
+    assert (tmp_path / "docs/BENCH.md").read_text("utf-8") == open("docs/BENCH.md", encoding="utf-8").read()

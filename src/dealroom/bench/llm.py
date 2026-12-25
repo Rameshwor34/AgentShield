@@ -212,3 +212,13 @@ def run_live(model: str, base: str, api: str, seeds: int, out: Path,
         print(f"[{n}/{len(plan)}] {tasks[0]:15} {setting:20} {defence.encode('ascii', 'ignore').decode()}: "
               f"work {r['work']:.0%}, loss {r['loss_ratio']:.2f}x, {rows[-1]['seconds']:.0f}s", flush=True)
     return report(rows)
+
+
+def publish(root: Path) -> list[str]:
+    """Write the tables of results/models/*.json into docs/BENCH.md. NAME-deep.json is the deep plan."""
+    from ..experiments import render
+    blocks = {f"model-{'deep' if f.stem.endswith('-deep') else 'all'}":
+              report(json.loads(f.read_text(encoding="utf-8"))["episodes"])
+              for f in sorted((root / "results/models").glob("*.json"))}
+    render(root / "docs/BENCH.md", blocks)
+    return list(blocks)

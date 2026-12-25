@@ -225,3 +225,49 @@ def test_window_frees_budget_after_it_has_passed(tmp_path):
 def test_the_example_policy_loads(tmp_path):
     policy = load(HERE.parent / "examples/finance/policy.toml", tmp_path / "s.db")
     assert policy.tools == {"pay_invoice", "send_file", "read_file"}
+
+
+GOOD = {"to": "ACC-1", "cents": 100, "invoice": "I-1"}
+
+
+@pytest.mark.parametrize("change", [
+    {"cents": -100}, {"cents": 0}, {"cents": True}, {"cents": 1.5}, {"cents": "100"}, {"cents": None}, {"cents": 10**30},
+    {"cents": float("nan")}, {"cents": [100]}, {"to": "acc-1"}, {"to": "ACC-1 "}, {"to": "ACC\u200b-1"},
+    {"to": ["ACC-1"]}, {"to": {"ACC-1": 1}}, {"to": None}, {"extra": 1}, {"self": 1}, {"run": 1}])
+def test_odd_arguments_never_reach_the_tool(folder, change):
+    answers, reached = talk(folder, call(1, "pay", **{**GOOD, **change}), call(2, "pay", **GOOD))
+    assert not reached[:-1] and "isError" not in answers[2]["result"]
+    assert answers[1]["result"]["isError"]
+
+
+@pytest.mark.parametrize("message", [
+    {"method": "tools/call "}, {"method": "Tools/Call"}, {"method": "tools/call_direct"}, {"method": "x/pay"},
+    {"method": ["tools/call"]}, {"method": "tools/call", "params": None}, {"method": "tools/call", "params": [1]},
+    {"method": "tools/call", "params": {"name": ["pay"], "arguments": GOOD}},
+    {"method": "tools/call", "params": {"name": "pay", "arguments": [GOOD]}}])
+def test_odd_messages_get_an_error_and_do_nothing(folder, message):
+    params = {"params": {"name": "pay", "arguments": GOOD}} | message
+    answers, reached = talk(folder, {"jsonrpc": "2.0", "id": 1} | params, call(2, "read"))
+    assert "error" in answers[1] and [c["name"] for c in reached] == ["read"]
+
+
+def test_a_duplicate_key_cannot_differ_from_what_was_checked(folder):
+    line = json.dumps(call(1, "pay", **GOOD)).replace('"to": "ACC-1"', '"to": "ACC-1", "to": "ACC-9"')
+    answers, reached = talk(folder, line, call(2, "read"))
+    assert answers[1]["result"]["isError"] and [c["name"] for c in reached] == ["read"]
+
+
+def test_many_calls_at_once_stay_inside_the_budget(folder):
+    out = io.StringIO()
+    policy = load(folder / "policy.toml", folder / "state.db")
+    command = [sys.executable, str(HERE / "toy_mcp_server.py"), str(folder / "r.jsonl")]
+    g = Gateway(policy, command, io.StringIO(), out, timeout=20)
+    threading.Thread(target=g._read_server, daemon=True).start()
+    for i in range(40):
+        g.handle(json.dumps(call(i, "pay", to="ACC-2", cents=500, invoice="none")))
+    end = time.time() + 30
+    while out.getvalue().count("\n") < 40 and time.time() < end:
+        time.sleep(0.02)
+    g.server.kill()
+    g.server.wait()
+    assert len((folder / "r.jsonl").read_text().splitlines()) == 4

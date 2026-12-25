@@ -20,3 +20,11 @@ of registered recipients.
 
 **Not covered:** wrong or poisoned analysis inside a memo, leaks through text the agent writes to a permitted recipient,
 side channels, a compromised host, attacks that wait for a new budget window.
+
+## The gateway
+
+It passes on a fixed list of MCP methods and refuses the rest. Resources and prompts are on that list and are **not
+priced**: a server that exposes confidential files as resources lets the agent read them. Reading does no harm by itself
+here, because sending is what costs budget, but do not expose what the agent should never see. The agent must not be able
+to write to the policy, the evidence file or the ledger, or to reach the tool server without the gateway. If it can run
+shell commands on the same machine as the same user, none of this holds.

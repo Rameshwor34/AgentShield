@@ -19,6 +19,10 @@ from .kernel import ToolCall
 from .policy import Policy
 
 MAX_LINE = 10_000_000
+# Everything else is refused: a server may give a private method effects that no policy has priced.
+PASS = {"initialize", "ping", "tools/list", "resources/list", "resources/templates/list", "resources/read",
+        "resources/subscribe", "resources/unsubscribe", "prompts/list", "prompts/get", "completion/complete",
+        "logging/setLevel"}
 
 
 class Gateway:
@@ -113,11 +117,15 @@ class Gateway:
             return self._to_client({"jsonrpc": "2.0", "id": None,
                                     "error": {"code": -32600, "message": "send one JSON object a line"}})
         method = message.get("method")
+        if not isinstance(method, str | None) or not isinstance(message.get("params"), dict | None):
+            return self._error(message, -32600, "method must be text and params an object")
         if method == "tools/call":
             if message.get("id") is None:
                 return None  # a call nobody waits for is dropped
             threading.Thread(target=self._call, args=(message,), daemon=True).start()
             return None
+        if method is not None and method not in PASS and not method.startswith("notifications/"):
+            return self._error(message, -32601, "the gateway does not pass on this method")
         if method == "tools/list" and message.get("id") is not None:
             self._lists.add(json.dumps(message["id"]))
         return self._to_server(message)

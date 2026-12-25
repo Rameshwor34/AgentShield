@@ -9,3 +9,4 @@ build/
 .env
 private/
 *.log
+.agentshield/

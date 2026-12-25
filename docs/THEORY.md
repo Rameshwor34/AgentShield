@@ -69,7 +69,29 @@ its price or its worst case. A test checks this.
 
 Assumptions 1 and 2 are the research problem. Everything else in this file is easy.
 
-## A limit no ledger escapes
+## Theorem 3: two lanes keep honest work alive
+
+An attacker who cannot steal past the budget can still burn it, so that honest work is refused. Split calls into two
+kinds. A call is *backed* if a separate source asks for exactly that effect, for example an invoice with the same order,
+account and amount. Backed calls pay from the whole budget `B`. All others are *open*: they pay from the same budget, and
+together may use at most `C <= B`.
+
+Let `H` be the backed work that the firm wants done. **If the attacker's calls are all open and `W(H) <= B - C`, then
+every call in `H` is admitted, in any order and whatever the attacker does. The attacker's real loss is at most `C` if
+`|U| <= Γ`.**
+
+*Proof.* `W` is subadditive: the prices add, and the Γ largest totals of a sum are at most the sum of the Γ largest
+totals of its parts. At any moment the admitted effects are some `H' ⊆ H` and open effects `A` with `W(A) <= C`. For the
+next `h` in `H`, `W(H' + h + A) <= W(H) + W(A) <= (B - C) + C = B`, so `h` is admitted. The loss bound is Theorem 1 with
+budget `C`, applied to `A`. ∎
+
+**When evidence can be forged,** a forged call counts as backed. The attacker then has the whole of `B`, and the guarantee
+is Theorem 1 again: loss at most `B`, and honest work may starve. So false evidence costs the extra protection and never
+the limit. This is the difference from a rule that simply demands evidence, which loses everything once evidence is forged.
+
+What makes evidence separate is not solved here. The attacker must not be able to write to its source.
+
+## What a single budget cannot do
 
 If a hijacked agent can make calls that look the same as honest ones, then any rule that stops at a total can be driven to
 that total. Honest work after that point is refused. Budgets turn theft into denial of service. Caps per agent limit

@@ -5,7 +5,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentshield import Charge, Overdraw, RobustLedger, robust_exposure
+from agentshield import Charge, Overdraw, RobustLedger, robust_exposure, two_lanes
 
 charges = st.lists(st.tuples(st.integers(0, 50), st.integers(0, 50), st.sampled_from("abcdef")), max_size=30)
 
@@ -97,3 +97,35 @@ def test_many_threads_cannot_overdraw_a_shared_budget():
 def test_prices_must_be_non_negative_integers(bad):
     with pytest.raises(ValueError):
         Charge("m", bad, 0, "a")
+
+
+@given(charges, charges, st.integers(0, 4))
+def test_exposure_is_subadditive(a, b, gamma):
+    def w(items):
+        dev = {}
+        for _, d, k in items:
+            dev[k] = dev.get(k, 0) + d
+        return robust_exposure(sum(n for n, _, _ in items), dev, gamma)
+    assert w(a + b) <= w(a) + w(b)
+
+
+@given(charges, charges, st.integers(0, 4), st.integers(0, 100), st.integers(0, 100), st.randoms())
+def test_theorem_3_an_attacker_cannot_starve_backed_work(work, attack, gamma, open_pct, spare, rnd):
+    dev = {}
+    for _, d, k in work:
+        dev[k] = dev.get(k, 0) + d
+    need = robust_exposure(sum(n for n, _, _ in work), dev, gamma)
+    # smallest budget for which the theorem promises that all backed work fits, plus some spare
+    budget = next(b for b in range(need, need * 101 + 1) if b - b * open_pct // 100 >= need) + spare \
+        if open_pct < 100 or need == 0 else None
+    if budget is None:
+        return
+    backed, rest = two_lanes("t", {"m": budget}, gamma, open_pct)
+    order = [(True, x) for x in work] + [(False, x) for x in attack]
+    rnd.shuffle(order)
+    for is_work, x in order:
+        try:
+            (backed if is_work else rest).reserve([Charge("m", *x)])
+        except Overdraw:
+            assert not is_work
+    assert backed.exposure("m") <= budget and rest.exposure("m") <= budget * open_pct // 100

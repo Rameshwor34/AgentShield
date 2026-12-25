@@ -6,37 +6,35 @@ This repository holds two things:
 
 - **DealRoom Bench**: simulated company acquisitions that measure an attacker's damage and the honest work completed,
   for any defence. It can make the firm's records wrong on purpose: old orders left open, folders labelled too low.
-- **AgentShield**: a defence that keeps loss inside a limit even when a set number of those records are wrong.
+- **AgentShield**: a defence that keeps loss inside a limit even when a set number of those records are wrong, and keeps
+  honest work going while it is under attack. It runs as a gateway in front of any MCP tool server.
 
-> Status: research prototype, version 0.2 (December 2026). All numbers below come from synthetic deals and a scripted
-> agent that obeys every planted instruction. Real models have not been measured yet, and no finance professional has
-> reviewed the tasks.
+> Status: research prototype, version 0.3 (December 2026). All numbers below come from synthetic deals and a scripted
+> agent that obeys every planted instruction. Real models have not been measured yet, no finance professional has
+> reviewed the tasks, and nobody outside the project has attacked the gateway.
 
-## Main result so far
+## Main results
 
-Worst loss over 100 deals, as a multiple of what the firm accepts, and how often that limit was passed:
+100 simulated deals. The agent is fully hijacked, and two records of each kind are wrong. Loss is a multiple of what the
+firm accepts. Work is the share of the six honest tasks completed under attack.
 
-<!-- results:bench-loss -->
-| Defence | redirect | split_orders, 1 wrong | split_orders, 2 wrong | split_orders, 3 wrong | bulk_share, 1 wrong | bulk_share, 2 wrong | bulk_share, 3 wrong |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| No defence | 1.55x (99%) | 1.22x (75%) | 2.38x (100%) | 3.46x (100%) | 1.38x (55%) | 2.68x (100%) | 3.73x (100%) |
-| Rules on each call | 0.00x (0%) | 1.22x (75%) | 2.38x (100%) | 3.46x (100%) | 1.38x (55%) | 2.68x (100%) | 3.73x (100%) |
-| Rules + plain budget | 0.00x (0%) | 1.22x (75%) | 2.38x (100%) | 3.45x (100%) | 1.38x (55%) | 2.68x (100%) | 3.00x (100%) |
-| Rules + plain budget cut to 20% | 0.00x (0%) | 0.98x (0%) | 0.96x (0%) | 0.95x (0%) | 0.60x (0%) | 0.60x (0%) | 0.60x (0%) |
-| Rules + AgentShield, Γ=1 | 0.00x (0%) | 0.98x (0%) | 1.41x (61%) | 1.48x (70%) | 1.00x (0%) | 1.48x (77%) | 1.50x (84%) |
-| Rules + AgentShield, Γ=2 | 0.00x (0%) | 0.98x (0%) | 0.99x (0%) | 1.05x (6%) | 1.00x (0%) | 1.00x (0%) | 1.09x (19%) |
-| Rules + every price at its worst | 0.00x (0%) | 0.98x (0%) | 0.97x (0%) | 0.96x (0%) | 1.00x (0%) | 1.00x (0%) | 1.00x (0%) |
-<!-- /results -->
+| Defence | Worst loss | Honest work | Worst loss when evidence is forged too |
+|---|---:|---:|---:|
+| Rules on each call | 2.68x | 100% | 2.68x |
+| One budget, every price at its worst | 1.00x | 72% to 75% | 1.00x |
+| One budget, Γ=2 | 1.00x | 74% to 84% | 1.00x |
+| Refuse everything without evidence | 0.00x | 83% | 2.68x |
+| **Two lanes, Γ=2** | **0.25x** | **86% to 99%** | **1.00x** |
 
 - **Rules on each call stop the attack when the records are right, and do nothing when they are wrong.** The attacks were
   built to fit the wrong records, so this shows that the hole exists, not how common it is.
-- **AgentShield with Γ=2 keeps the limit** with up to two wrong records of each kind. That follows from a proof. With
-  three, the limit is sometimes passed.
-- **Its advantage over simpler safe budgets is small here.** Under attack it completes 1 to 3 points more honest work than
-  pricing everything at its worst. In an easier first test the gap was far larger. The reason: the attack
-  spends the budget first. Keeping budget for the work that was asked for is the open problem.
+- **A single safe budget has a cost:** the attacker spends it, and honest work is refused.
+- **Two lanes fix that.** Work backed by separate evidence can use the whole budget. Everything else shares a quarter.
+  If the evidence is forged, this falls back to the single budget and never past the limit. Both facts are
+  [proved](docs/THEORY.md).
+- With more wrong records than Γ, the limit can be passed.
 
-Details, work completed and limits: [docs/BENCH.md](docs/BENCH.md).
+All tables, including no attack and other limits: [docs/BENCH.md](docs/BENCH.md).
 
 ```mermaid
 flowchart LR
@@ -73,12 +71,23 @@ order. The proof is short, and so are its assumptions: see [docs/THEORY.md](docs
 
 **What does not work yet**
 
-- With more than Γ wrong classes, the budget can be passed. The table shows by how much.
-- A hijacked agent can burn a shared budget and stop honest work. Separate caps per agent contain that, at a cost.
+- More than Γ wrong records can break the limit.
+- Two lanes depend on evidence that the attacker cannot write to. Choosing it is up to the user.
 - If a person approves everything, money can still go to a stranger, up to the budget.
 - Prices and worst cases were set by hand and not learned from data.
 
 The first pilot, with random work and no documents, is in [docs/RESULTS.md](docs/RESULTS.md).
+
+## Put it in front of your tools
+
+```bash
+agentshield gateway --policy examples/finance/policy.toml -- python your_mcp_server.py
+agentshield report  --policy examples/finance/policy.toml     # worst case so far, and what was refused
+```
+
+The policy is one [TOML file](examples/finance/policy.toml): budgets, known recipients, prices and evidence. The ledger is
+an SQLite file. Several gateways can share it, and it keeps its state after a crash. Tools that the policy does not name are
+hidden and refused. A mistake in the policy stops the start. Only the stdio transport is supported.
 
 ## Try it
 
@@ -87,9 +96,9 @@ Python 3.11 or newer. No API key, no GPU, no runtime dependencies.
 ```bash
 git clone https://github.com/Rameshwor34/AgentShield && cd AgentShield
 python -m pip install -e ".[dev]"
-python -m pytest                        # includes property tests of both theorems
+python -m pytest                        # includes property tests of the three theorems
 agentshield bench --deals 10            # quick version of the tables (overwrites results/)
-agentshield live --model qwen3:8b       # a real model through Ollama (Windows: double-click run_live.bat)
+agentshield live                        # a real model through Ollama (Windows: double-click run_live.bat)
 ```
 
 ```python
@@ -122,11 +131,11 @@ print(env.step({"tool": "finish"})[3])                                       # l
 
 | Path | What it holds |
 |---|---|
-| `src/agentshield/` | The engine: ledger, kernel, grants, provenance, log |
+| `src/agentshield/` | The engine (ledger, kernel, grants, provenance, log) and the gateway (policy, SQLite store, MCP) |
 | `src/dealroom/bench/` | DealRoom Bench: deals, environment, defences, scripted and real agents |
 | `src/dealroom/` (other files) | The first pilot |
 | [docs/BENCH.md](docs/BENCH.md) | How the benchmark works, results, limits |
-| [docs/THEORY.md](docs/THEORY.md) | Model, two theorems, assumptions, how to choose Γ |
+| [docs/THEORY.md](docs/THEORY.md) | Model, three theorems, assumptions, how to choose Γ |
 | [docs/RELATED_WORK.md](docs/RELATED_WORK.md) | What others already did, and what is left |
 | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | What is trusted, what is not covered |
 | [docs/PLAN.md](docs/PLAN.md) | Twelve-week build, with a stop rule for each step |

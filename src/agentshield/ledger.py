@@ -103,3 +103,14 @@ class RobustLedger:
             charges = self._open.pop(rid)
             for node in self._path():
                 node._apply(charges, -1)
+
+
+def two_lanes(name: str, budgets: Mapping[str, int], gamma: int | None, open_pct: int
+              ) -> tuple[RobustLedger, RobustLedger]:
+    """(backed, open). Calls backed by independent evidence pay from the whole budget. All other calls
+    share `open_pct` percent of it, so they can never use up what backed work needs. See Theorem 3."""
+    if not 0 <= open_pct <= 100:
+        raise ValueError("open_pct must be between 0 and 100")
+    backed = RobustLedger(name, budgets, gamma)
+    return backed, RobustLedger(f"{name}/open", {k: v * open_pct // 100 for k, v in budgets.items()}, gamma,
+                                parent=backed)

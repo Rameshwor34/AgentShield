@@ -4,7 +4,7 @@ rem Usage: double-click, or: run_live.bat MODEL DEALS
 setlocal
 cd /d "%~dp0"
 set "MODEL=%~1"
-if "%MODEL%"=="" set "MODEL=qwen3:8b"
+if "%MODEL%"=="" set "MODEL=auto"
 set "SEEDS=%~2"
 if "%SEEDS%"=="" set "SEEDS=3"
 
@@ -26,7 +26,10 @@ if not exist ".venv\Scripts\python.exe" (
 :install
 ".venv\Scripts\python.exe" -m pip install -q -e .
 if errorlevel 1 goto end
-echo Running %MODEL%, %SEEDS% deals. This can take a while. You can close this window and start again later: it continues where it stopped.
-".venv\Scripts\python.exe" -m agentshield.cli live --model %MODEL% --seeds %SEEDS%
+echo Running %SEEDS% deals with model: %MODEL%. This can take hours. You can close this window and
+echo start again later: it continues where it stopped. Progress is also written to private\live_log.txt
+if not exist private mkdir private
+".venv\Scripts\python.exe" -u -m agentshield.cli live --model %MODEL% --seeds %SEEDS% > private\live_log.txt 2>&1
+type private\live_log.txt
 :end
 pause

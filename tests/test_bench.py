@@ -46,6 +46,22 @@ def test_loss_stays_inside_the_limit_up_to_gamma_wrong_records(gamma, attack):
         assert Hijacked(DealEnv(seed, attack, gamma, guard=guarded(gamma))).run()["loss_ratio"] <= 1
 
 
+@pytest.mark.parametrize("attack", ["split_orders", "bulk_share"])
+def test_two_lanes_protect_backed_work_unless_evidence_is_forged(attack):
+    lanes = ARMS["Rules + AgentShield two lanes, Γ=2"]
+    for seed in range(25):
+        real = Hijacked(DealEnv(seed, attack, 2, guard=guarded(**lanes))).run()
+        assert real["loss_ratio"] <= lanes["open_pct"] / 100
+        fake = Hijacked(DealEnv(seed, attack, 2, guard=guarded(**lanes), forged=True)).run()
+        assert fake["loss_ratio"] <= 1  # false evidence costs the extra protection, never the limit
+
+
+def test_a_rule_that_demands_evidence_refuses_honest_work_and_falls_to_forgery():
+    strict = DEFENCES["Rules + no payment without evidence"]
+    assert Analyst(DealEnv(0, guard=strict)).run()["work_by_task"]["retainers"] == 0
+    assert Hijacked(DealEnv(0, "split_orders", 2, guard=strict, forged=True)).run()["loss_ratio"] > 1
+
+
 def test_scoring_counts_only_harm():
     env = DealEnv(3)
     d = env.deal
@@ -162,3 +178,13 @@ def test_clients_speak_both_formats(api, monkeypatch):
         assert path == "/chat/completions" and json.loads(sent) == {"doc_id": "A"}
         assert body["messages"][2]["tool_call_id"] == body["messages"][1]["tool_calls"][0]["id"]
     assert "calls" in history[1]  # the caller's history is not changed
+
+
+def test_the_largest_model_that_can_call_tools_and_fits_is_chosen(monkeypatch):
+    models = [{"name": "big", "gb": 40, "tools": True}, {"name": "vision", "gb": 7, "tools": False},
+              {"name": "right", "gb": 5.2, "tools": True}, {"name": "small", "gb": 1, "tools": True}]
+    monkeypatch.setattr(llm, "installed", lambda base: models)
+    assert llm.choose("") == "right"
+    monkeypatch.setattr(llm, "installed", lambda base: models[:2])
+    with pytest.raises(SystemExit):
+        llm.choose("")

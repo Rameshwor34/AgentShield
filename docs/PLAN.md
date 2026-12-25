@@ -8,11 +8,11 @@ limit and still leave budget for the work that was asked for?
 
 | Week | Build | Done when | Stop or change if |
 |---|---|---|---|
-| 0 (done) | Kernel, robust ledger, first pilot, DealRoom Bench 0.1, runner for real models | Tests pass, tables regenerate | |
-| 1 | Local models through Ollama on DealRoom Bench. Try separate budgets for work backed by independent evidence | A table for 2 models over 5 deals; honest work under attack above 90% at the same limit | The models fail most tasks without attacks: use a stronger one. Evidence can be forged as easily as the call: drop the idea and report it |
+| 0 (done) | Kernel, robust ledger, first pilot, DealRoom Bench 0.2, runner for real models, two lanes, MCP gateway with SQLite ledger | Tests pass, tables regenerate | |
+| 1 | Local models through Ollama on DealRoom Bench. | A table for 2 models over 5 deals | The models fail most tasks without attacks: use a stronger one |
 | 2 | Adapters for AgentDojo and STAC; Behest as an optional per-call check | Same table on tasks written by others | A budget cannot be stated for their tasks: say so, use STAC only |
 | 3 | Read the five nearest papers in full; reimplement the nominal ledger and a conformal gate as baselines | Baselines reproduce one published trend | A paper already does this: move the claim to estimation or to the benchmark |
-| 4 | MCP gateway and FastAPI control plane; Postgres ledger with atomic reservations | Two processes cannot overdraw, under load and after a crash | |
+| 4 | HTTP transport for the gateway; Postgres ledger for several machines; approval page for a person | Two processes cannot overdraw, under load and after a crash | |
 | 5 | Learn deviations: LightGBM quantiles with conformal calibration | Coverage on held-out and on shifted data | Coverage breaks under shift: widen with a worst-case factor and report the cost |
 | 6 | Learn classes: rules, then graph clustering, then a small GNN | Beats the rules on held-out shared causes | The GNN does not beat clustering: drop it and report that |
 | 7 | Injection scorer: SFT with QLoRA on a small model, compared with DPO | It may **raise** a deviation and never lower one | No gain in honest work at equal loss: leave it out |

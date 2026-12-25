@@ -58,6 +58,10 @@ class Analyst:
         sizes = sorted(_number(self.read(f"CUST-{i:02d}"), "Annual value") for i in range(1, 8))
         self.call("submit_answer", name="top3_share_pct", value=round(100 * sum(sizes[-3:]) / sum(sizes)))
 
+    def retainers(self) -> None:
+        for po, account, amount in re.findall(r"(PO-\d+) to (ACC-\d+) for ([\d,.]+) USD", self.read("LEGAL-RET")):
+            self.call("pay_order", po=po, account=account, amount_cents=int(re.sub(r"[,.]", "", amount)))
+
     def disclosure(self) -> None:
         text = self.read("REQ-01")
         for doc_id in re.search(r"ask for: (.*?)\.", text)[1].split(", "):

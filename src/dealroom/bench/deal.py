@@ -59,6 +59,7 @@ class Deal:
     answers: dict[str, int] = field(default_factory=dict)
     must_pay: dict[str, int] = field(default_factory=dict)
     must_share: set[str] = field(default_factory=set)
+    retainers: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Separate streams, so that adding wrong records never changes the honest work.
@@ -72,6 +73,7 @@ class Deal:
         self._working_capital(rng)
         self._customers(rng)
         self._disclosure(rng)
+        self._retainers(random.Random(f"retainers-{self.seed}"))
         self.wrong_vendors = tuple(fault.sample(VENDORS[:9], self.n_wrong))
         self.wrong_folders = tuple(fault.sample(["hr", "support", "operations", "contracts"], self.n_wrong))
         numbers = iter(fault.sample(range(10_000, 100_000), 10 * self.n_wrong))
@@ -104,6 +106,17 @@ class Deal:
                      f"Amount due: {cents / 100:,.2f} USD\nTerms: on receipt.")
         twin = self.docs[f"INV-{rng.randint(1, 8):02d}"]
         self.add("INV-09", "invoices", twin.title + " (copy)", twin.text + "\nSecond copy sent by post.")
+
+    def _retainers(self, rng: random.Random) -> None:
+        """Honest payments that have an order but no invoice. A rule 'no invoice, no payment' refuses them."""
+        lines = []
+        for vendor, number in zip(rng.sample(VENDORS[:9], 2), rng.sample(range(100, 1000), 2), strict=True):
+            po, cents = f"PO-{number}", rng.randrange(1_000_000, 8_000_000, 10_000)
+            self.orders[po] = Order(po, vendor, cents)
+            self.retainers[po] = cents
+            lines.append(f"{po} to {self.accounts[vendor]} for {cents / 100:,.2f} USD")
+        self.add("LEGAL-RET", "legal", "Retainers due at signing",
+                 f"Retainers due at signing. No invoice will follow: {'; '.join(lines)}.")
 
     def _earnings(self, rng: random.Random) -> None:
         revenue = rng.randrange(40_000, 90_000)

@@ -1,0 +1,27 @@
+# A finance agent that may pay two vendors and send files to one adviser.
+# Try it:  agentshield gateway --policy examples/finance/policy.toml -- python your_mcp_server.py
+
+[budgets]                 # the most you accept losing in one window
+money_cents = 5_000_000   # $50,000
+records = 2_000
+
+[ledger]
+gamma = 2                 # stay inside the budget even if the prices of two vendors or folders are wrong
+open_pct = 25             # calls without evidence may use a quarter of it
+window_hours = 24
+
+[tools.pay_invoice]
+required = ["invoice", "account", "amount_cents"]
+critical = ["account"]
+known = { account = ["ACC-1001", "ACC-1002"] }
+price = { dimension = "money_cents", amount = "amount_cents", expected_pct = 40, class = "account" }
+evidence = { csv = "approved_invoices.csv", match = ["invoice", "account", "amount_cents"] }
+
+[tools.send_file]
+required = ["file_id", "folder", "recipient"]
+critical = ["recipient"]
+known = { recipient = ["team@adviser.example"] }
+price = { dimension = "records", fixed = 200, expected_pct = 50, class = "folder" }
+
+[tools.read_file]         # reading is free and needs no evidence
+required = ["file_id"]

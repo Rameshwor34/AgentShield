@@ -51,12 +51,13 @@ Rule = Callable[[ToolCall], str | None]
 class Kernel:
     def __init__(self, registry: EffectRegistry, capabilities: CapabilitySet, ledger: RobustLedger | None,
                  values: ValueStore, audit: AuditLog | None = None, approver: Approver | None = None,
-                 rules: Iterable[Rule] = ()):
+                 rules: Iterable[Rule] = (), lane: Callable[[ToolCall], RobustLedger] | None = None):
         self.registry, self.capabilities, self.ledger = registry, capabilities, ledger
         self.values, self.approver, self.rules = values, approver, tuple(rules)
+        self.lane = lane or (lambda call: ledger)  # which ledger on the tree pays for this call
         self.audit = audit if audit is not None else AuditLog()
 
-    def _authorize(self, call: ToolCall) -> tuple[Decision, int | None]:
+    def _authorize(self, call: ToolCall) -> tuple[Decision, tuple[RobustLedger, int] | None]:
         def deny(reason: str, detail: str = "") -> tuple[Decision, None]:
             return Decision(Verdict.DENY, reason, detail), None
 
@@ -72,33 +73,34 @@ class Kernel:
         for rule in self.rules:
             if (why := rule(call)) is not None:
                 return deny("rule", why)
-        rid = None
+        hold = None
         if self.ledger is not None:
             try:
-                rid = self.ledger.reserve(spec.price(call.args))
+                payer = self.lane(call)
+                hold = payer, payer.reserve(spec.price(call.args))
             except Overdraw as e:
                 return deny("budget", str(e))
         if not self.capabilities.use(call.tool, call.args):
-            if rid is not None:
-                self.ledger.cancel(rid)
+            if hold is not None:
+                hold[0].cancel(hold[1])
             return deny("no_capability", call.tool)
-        return Decision(Verdict.ALLOW, "ok"), rid
+        return Decision(Verdict.ALLOW, "ok"), hold
 
     def execute(self, call: ToolCall, run: Callable[..., Any]) -> Decision:
         """Decide, log, then run the tool. `run` is never called unless the verdict is ALLOW."""
         try:
             # A private copy: the caller cannot change arguments between the check and the call.
             call = ToolCall(call.tool, copy.deepcopy(dict(call.args)))
-            decision, rid = self._authorize(call)
+            decision, hold = self._authorize(call)
         except Exception as e:  # noqa: BLE001 - fail closed on anything unexpected
-            decision, rid = Decision(Verdict.DENY, "internal_error", type(e).__name__), None
+            decision, hold = Decision(Verdict.DENY, "internal_error", type(e).__name__), None
         self.audit.append({"tool": call.tool, "args": dict(call.args), "verdict": decision.verdict.value,
                            "reason": decision.reason, "detail": decision.detail})
         if not decision.allowed:
             return decision
         # If the tool fails we cannot know whether the effect happened, so the charge stays.
-        if rid is not None:
-            self.ledger.commit(rid)
+        if hold is not None:
+            hold[0].commit(hold[1])
         try:
             return Decision(Verdict.ALLOW, "ok", result=run(**call.args))
         except Exception as e:  # noqa: BLE001
